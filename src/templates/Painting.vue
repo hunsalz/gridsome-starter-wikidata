@@ -41,7 +41,7 @@
 import {
   validateSiteUrl,
   validatePathPrefix,
-  sanitizeUrl,
+  resolveImageUrl,
   sanitizeMetaContent
 } from "~/utils/security.js";
 
@@ -60,12 +60,12 @@ export default {
     const description = sanitizeMetaContent(
       `${title} by Leonardo da Vinci. ${this.$page.painting.year ? `Created in ${this.$page.painting.year}.` : ""} ${this.$page.painting.locationLabel ? `Collection: ${this.$page.painting.locationLabel}.` : ""}`
     );
-    const image = sanitizeUrl(this.$page.painting.image || "") || "";
     const siteUrl = validateSiteUrl(process.env.GRIDSOME_SITE_URL);
     const pathPrefix = validatePathPrefix(process.env.GRIDSOME_PATH_PREFIX);
     // Validate painting path to prevent path traversal
     const paintingPath = (this.$page.painting.path || "").replace(/\.\./g, "");
     const url = `${siteUrl}${pathPrefix}${paintingPath}`;
+    const image = resolveImageUrl(this.$page.painting.image, url);
 
     // Preload LCP image (painting detail image) for better LCP score
     const linkTags = [];
@@ -94,10 +94,7 @@ export default {
           property: "og:description",
           content: description.trim()
         },
-        {
-          property: "og:image",
-          content: image
-        },
+        ...(image ? [{ property: "og:image", content: image }] : []),
         {
           property: "og:type",
           content: "article"
@@ -119,10 +116,7 @@ export default {
           name: "twitter:description",
           content: description.trim()
         },
-        {
-          name: "twitter:image",
-          content: image
-        }
+        ...(image ? [{ name: "twitter:image", content: image }] : [])
       ]
     };
   }

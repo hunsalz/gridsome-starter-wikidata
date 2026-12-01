@@ -32,7 +32,7 @@ Wikidata SPARQL endpoint
   → gridsome-source-wikidata plugin (gridsome.config.js)
       – 7-day cache, 150 MB max image size, downloads images to content/images/
   → Gridsome auto-generates GraphQL schema ("Painting" type)
-  → pages/Index.vue  (allPainting query, masonry grid + tag filtering)
+  → pages/Index.vue  (allPainting query, responsive grid + tag filtering)
   → templates/Painting.vue  (individual painting at /:item route)
   → dist/  (static HTML + assets)
 ```
@@ -44,8 +44,9 @@ The SPARQL query lives directly in `gridsome.config.js` under the `gridsome-sour
 Inter-component state flows through an **event bus** (`src/components/js/Event.js`), not Vuex. Event constants:
 
 - `ADD_TAG` / `REMOVE_TAG` — tag cloud filtering
-- `TOGGLE_FAVORITE` — persist to localStorage
 - `TOGGLE_VIEW` — switch between Dashboard and Favorites views
+
+`Index.vue` passes the favorite state to each card and handles its `toggle-favorite` event.
 
 ### Key Files
 
@@ -53,13 +54,13 @@ Inter-component state flows through an **event bus** (`src/components/js/Event.j
 |------|---------|
 | `gridsome.config.js` | Site config, SPARQL query, plugin options |
 | `src/main.js` | App entry point; registers global components and event bus |
-| `src/pages/Index.vue` | Home page with masonry grid, tag filtering, view toggle |
+| `src/pages/Index.vue` | Home page with responsive grid, tag filtering, view toggle |
 | `src/templates/Painting.vue` | Per-painting detail page |
 | `src/layouts/Default.vue` | Shared layout (header, footer) |
 | `src/components/CardLayout.vue` | Painting card (image, meta, tags) |
 | `src/components/TagCloud.vue` | Tag filter UI |
 | `src/utils/security.js` | URL sanitization, XSS prevention helpers |
-| `netlify.toml` | Netlify build config + CSP/cache headers |
+| `.github/workflows/nodejs.yml` | CI and GitHub Pages deployment |
 
 ### Environment Variables
 
@@ -82,11 +83,10 @@ Jest with `@vue/test-utils` v1 (Vue 2 compatible). Test files live in `src/compo
 
 ### Performance Patterns
 
-- **Masonry layout**: pure CSS Grid + ResizeObserver with debounced resize (150 ms)
+- **Gallery layout**: CSS Grid with one to four columns based on viewport width
 - **Images**: Gridsome `<g-image>` handles responsive srcsets, lazy loading, and blur-up
 - **LCP**: preload link injected in `metaInfo` of Index.vue
 - **Web Vitals**: collected via `requestIdleCallback` in `src/utils/web-vitals.js`
-- **content-visibility: auto** on cards to skip off-screen rendering
 
 ## Modernization Notes
 

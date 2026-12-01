@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import TagCloud from "../TagCloud.vue";
 import Vue from "vue";
-import { ADD_TAG } from "../js/Event";
+import { ADD_TAG, REMOVE_TAG } from "../js/Event";
 
 // Mock event bus
 const mockEventBus = new Vue();
@@ -52,7 +52,7 @@ describe("TagCloud", () => {
     emitSpy.mockRestore();
   });
 
-  it("has proper aria-label for accessibility", () => {
+  it("announces adding or removing each tag filter", async () => {
     const wrapper = mount(TagCloud, {
       propsData: {
         event: ADD_TAG,
@@ -60,9 +60,12 @@ describe("TagCloud", () => {
       }
     });
 
-    const buttons = wrapper.findAll("button");
-    buttons.wrappers.forEach((button, index) => {
-      expect(button.attributes("aria-label")).toContain(mockTags[index]);
-    });
+    expect(wrapper.find("button").attributes("aria-label")).toBe(
+      "Filter by painting"
+    );
+    await wrapper.setProps({ event: REMOVE_TAG });
+    expect(wrapper.find("button").attributes("aria-label")).toBe(
+      "Remove filter painting"
+    );
   });
 });

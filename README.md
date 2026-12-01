@@ -31,7 +31,7 @@ A modern, feature-rich Gridsome starter showcasing how to build beautiful, perfo
 
 - 🎨 **Wikidata Integration** - Connect any Wikidata dataset via SPARQL queries
 - 📥 **Media Downloads** - Download external media data automatically
-- 🏗️ **Masonry Grid Layout** - Beautiful, responsive waterfall/masonry grid
+- 🏗️ **Responsive Grid Layout** - One to four columns based on viewport width
 - 🏷️ **Tagging System** - Advanced filtering and tag-based navigation
 - ⭐ **Favorites** - Client-side favorites with localStorage persistence
 - 🌓 **Dark/Light Mode** - Theme switching with system preference detection
@@ -40,13 +40,13 @@ A modern, feature-rich Gridsome starter showcasing how to build beautiful, perfo
 - 🧪 **Testing** - Jest + Vue Test Utils with component tests
 - ♿ **Accessibility** - ARIA labels, semantic HTML, and accessibility best practices
 - 📊 **Web Vitals** - Core Web Vitals tracking and monitoring
-- 🔒 **Security** - CSP headers, URL validation, and sanitization
+- 🔒 **Security** - URL validation and sanitization
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 
-- **Node.js** 20.18.0 or higher
+- **Node.js** 22, using the version pinned in `.nvmrc`
 - **npm** (Node Package Manager)
 
 ### Installation
@@ -69,7 +69,7 @@ A modern, feature-rich Gridsome starter showcasing how to build beautiful, perfo
 
 3. **Install dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 
 4. **Start the development server**:
@@ -83,6 +83,41 @@ A modern, feature-rich Gridsome starter showcasing how to build beautiful, perfo
    npm run explore
    ```
    Opens a GraphQL playground at `http://localhost:8080/___explore`
+
+### Build with local fixture data
+
+Use the version in `.nvmrc` (`nvm use` if you use nvm), then run:
+
+```bash
+npm ci
+WIKIDATA_FIXTURE=1 npm run build
+```
+
+This builds the gallery and a sample detail page at `dist/q1/index.html`
+using a checked-in dataset and image. CI runs ESLint, Jest and this build on pushes and pull requests.
+
+### Production data snapshots
+
+**Refresh Wikidata Snapshot** runs weekly and can also be dispatched on
+`main`. It refreshes Wikidata and the images, builds from the candidate
+snapshot, and verifies that every item has a generated detail page and
+matching image. Only then does it upload the snapshot as an Actions artifact.
+The workflow requests 90 days of retention, subject to repository settings.
+
+The production build downloads the latest unexpired snapshot from a successful
+refresh. A failed refresh leaves prior snapshots usable until they expire.
+The production build runs on pushes to `main` or when dispatched on `main`.
+GitHub Pages deploys on pushes to `main` when `GH_TOKEN` is set. Run the refresh
+once on `main` to create the first snapshot, then rerun the publishing workflow from a push to `main`.
+
+To build locally, extract the snapshot artifact to `content/wikidata-snapshot/`:
+
+```bash
+WIKIDATA_SNAPSHOT_DIR=content/wikidata-snapshot npm run build
+node scripts/wikidata-snapshot.js content/wikidata-snapshot
+```
+
+Local builds without either data override still use live Wikidata.
 
 ## 📁 Project Structure
 
@@ -109,7 +144,7 @@ gridsome-starter-wikidata/
 │   ├── layouts/
 │   │   └── Default.vue             # Main layout (header, footer, slots)
 │   ├── pages/
-│   │   └── Index.vue               # Home page with masonry grid
+│   │   └── Index.vue               # Home page with responsive grid
 │   ├── templates/
 │   │   └── Painting.vue            # Individual item detail page
 │   ├── utils/
@@ -149,7 +184,7 @@ gridsome-source-wikidata plugin (7-day cache)
     ↓
 GraphQL schema auto-generated (allPainting, painting)
     ↓
-pages/Index.vue (masonry grid) & templates/Painting.vue (detail)
+pages/Index.vue (responsive grid) & templates/Painting.vue (detail)
     ↓
 Static HTML + assets in dist/
 ```
@@ -167,10 +202,9 @@ Uses Vue's **event bus pattern** (not Vuex) for inter-component state:
 | Event | Purpose |
 |-------|---------|
 | `ADD_TAG` / `REMOVE_TAG` | Filtering by tags |
-| `TOGGLE_FAVORITE` | Mark/unmark favorites |
 | `TOGGLE_VIEW` | Switch between Dashboard/Favorites views |
 
-Favorites are persisted to `localStorage` with error handling for corrupted data.
+`Index.vue` owns the favorites list and persists Wikidata item IDs to `localStorage`. Cards receive the current state via props and emit `toggle-favorite` when clicked.
 
 ### Layout Architecture
 
@@ -200,7 +234,6 @@ Default.vue (Layout)
 | **Debouncing** | Resize handlers debounced (150ms) to prevent thrashing |
 | **Caching** | 7-day Wikidata cache + service worker for PWA |
 | **LCP Optimization** | First card uses `loading="eager"` and `fetchpriority="high"` |
-| **Content Visibility** | Cards use `content-visibility: auto` to skip off-screen rendering |
 
 ## 🛠️ Development
 
@@ -260,7 +293,7 @@ Visit `http://localhost:8080` and verify all links and assets work correctly.
 
 ### Build Process
 
-1. **Data Collection** - Fetch from Wikidata via SPARQL query
+1. **Data Collection** - Load a snapshot in production or fetch from Wikidata for a local live build
 2. **GraphQL Schema** - Gridsome auto-generates from data
 3. **Page Generation** - Create static HTML pages
 4. **Asset Processing** - Optimize images, compile SCSS
@@ -268,11 +301,12 @@ Visit `http://localhost:8080` and verify all links and assets work correctly.
 
 ### GitHub Pages
 
-The project includes GitHub Actions for automatic deployment:
+GitHub Pages is the deployment target. GitHub Actions builds and publishes the site:
 
-- **Automatic Builds**: On every push
-- **Skip CI**: Add `skip ci` to commit message to skip a build
-- **Deployment**: Automatic to GitHub Pages (requires `GH_TOKEN` secret)
+- **CI checks**: ESLint, Jest and a fixture build on pushes and pull requests
+- **Skip CI**: Add `skip ci` to the head commit message to skip a push build
+- **Snapshot refresh**: Weekly and manual runs on `main`
+- **Deployment**: A successful snapshot build on a push to `main` deploys to GitHub Pages when `GH_TOKEN` is set
 
 **Setup Instructions:**
 
@@ -290,26 +324,6 @@ The project includes GitHub Actions for automatic deployment:
 
 3. Update `.github/workflows/nodejs.yml` with your GitHub Pages URL:
    - Change `SITE_URL: https://hunsalz.github.io` to your domain
-
-### Static Hosting Alternatives
-
-The `dist/` folder contains production-ready static files. Deploy to:
-- **Netlify** - Drag & drop or connect to Git
-- **Vercel** - Git-based deployment
-- **AWS S3** - Static hosting
-- **Any CDN** - Supports static files
-
-### Security Headers
-
-Production deployments include security headers (configured in `netlify.toml`):
-
-```
-X-Frame-Options: DENY
-X-XSS-Protection: 1; mode=block
-X-Content-Type-Options: nosniff
-Referrer-Policy: strict-origin-when-cross-origin
-Permissions-Policy: geolocation=(), microphone=(), camera=()
-```
 
 ## ⚙️ Customization
 
@@ -384,7 +398,6 @@ Verifies:
 - ✅ Tests pass
 - ✅ Linting passes
 - ✅ Code formatting is correct
-- ✅ Security headers configured
 - ✅ Package.json metadata correct
 - ✅ Accessibility attributes present
 
@@ -407,9 +420,7 @@ Verifies:
 
 **Issue**: Wikidata SPARQL endpoint returns 429 errors
 
-**Solution**: The GitHub Actions workflow includes auto-retry with exponential backoff. For local development:
-- Run during off-peak hours
-- Split SPARQL query into smaller batches
+**Solution**: Use `WIKIDATA_FIXTURE=1 npm run build` for local verification while Wikidata is rate-limiting requests. Retry the snapshot refresh later if you need to verify a Wikidata change.
 
 ### Styling Not Applied
 
@@ -456,7 +467,6 @@ MIT License - see [LICENSE](LICENSE) file for details.
 - [Gridsome](https://gridsome.org/) - The static site generator for Vue.js
 - [Wikidata](https://www.wikidata.org/) - Free knowledge base that can be read and edited by anyone
 - [Vue.js](https://vuejs.org/) - The progressive JavaScript framework
-- [IONOS](https://www.ionos.com/) - Deployment infrastructure
 
 ---
 

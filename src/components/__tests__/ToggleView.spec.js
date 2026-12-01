@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import ToggleView from "../ToggleView.vue";
 import Vue from "vue";
-import { FAVORITES } from "../js/View";
+import { DASHBOARD, FAVORITES } from "../js/View";
 
 // Mock event bus
 const mockEventBus = new Vue();
@@ -17,31 +17,21 @@ describe("ToggleView", () => {
     expect(wrapper.find("button").exists()).toBe(true);
   });
 
-  it("displays correct aria-label when on dashboard view", () => {
-    const wrapper = mount(ToggleView, {
-      stubs: {
-        svg: true
-      }
-    });
-    // Initial state: dashboard = false, so shows "Switch to dashboard view"
-    expect(wrapper.find("button").attributes("aria-label")).toBe(
-      "Switch to dashboard view"
-    );
-  });
-
-  it("emits event when button is clicked", () => {
-    const wrapper = mount(ToggleView, {
-      stubs: {
-        svg: true
-      }
-    });
+  it("announces the next view and switches in both directions", async () => {
+    const wrapper = mount(ToggleView);
     const emitSpy = jest.spyOn(wrapper.vm.$eventBus, "$emit");
-
     const button = wrapper.find("button");
-    button.trigger("click");
 
-    // Should emit an event with the new view type
-    expect(emitSpy).toHaveBeenCalledWith("toggleView", FAVORITES);
+    expect(button.attributes("aria-label")).toBe("Switch to favorites view");
+    await button.trigger("click");
+    expect(emitSpy).toHaveBeenLastCalledWith("toggleView", FAVORITES);
+    expect(button.attributes("aria-label")).toBe("Switch to dashboard view");
+
+    await button.trigger("click");
+    expect(emitSpy).toHaveBeenLastCalledWith("toggleView", DASHBOARD);
+    expect(button.attributes("aria-label")).toBe("Switch to favorites view");
+
     emitSpy.mockRestore();
+    wrapper.destroy();
   });
 });

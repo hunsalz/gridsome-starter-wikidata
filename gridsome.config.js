@@ -10,6 +10,9 @@ module.exports = {
   siteUrl: process.env.SITE_URL,
   pathPrefix: process.env.PATH_PREFIX,
 
+  // Sharp resizes images without the legacy imagemin executable downloads.
+  images: { compress: false },
+
   icon: {
     favicon: {
       src: "./src/assets/images/favicon.png",
@@ -34,7 +37,7 @@ module.exports = {
         path: "*.*",
       },
     },
-    {
+    process.env.WIKIDATA_FIXTURE !== "1" && !process.env.WIKIDATA_SNAPSHOT_DIR && {
       use: "gridsome-source-wikidata",
       options: {
         url: "https://query.wikidata.org/sparql",
@@ -55,7 +58,7 @@ module.exports = {
             ?depict rdfs:label ?depictLabel.
           }
         }
-        GROUP BY ?item ?painting ?paintingLabel ?image ?date ?locationLabel ?materials ?depicts
+        GROUP BY ?item ?painting ?paintingLabel
         ORDER BY (?date)`,
         typeName: "Painting",
         baseDir: "/content/images/",
@@ -102,7 +105,7 @@ module.exports = {
     {
       use: "@gridsome/plugin-sitemap",
     },
-  ],
+  ].filter(Boolean),
 
   transformers: {
     // add markdown support to all file-system sources

@@ -1,16 +1,36 @@
-// Server API makes it possible to hook into various parts of Gridsome
-// on server-side and add custom data to the GraphQL data layer.
-// Learn more: https://gridsome.org/docs/server-api/
+const path = require("node:path");
+const { loadSnapshot } = require("./scripts/wikidata-snapshot");
 
-// Changes here require a server restart.
-// To restart press CTRL + C in terminal and run `gridsome develop`
-
-module.exports = function(api) {
-  api.loadSource(({ addCollection }) => {
-    // Use the Data Store API here: https://gridsome.org/docs/data-store-api/
+module.exports = function (api) {
+  const snapshot = process.env.WIKIDATA_SNAPSHOT_DIR;
+  const fixture = process.env.WIKIDATA_FIXTURE === "1";
+  if (fixture && snapshot) {
+    throw new Error("Choose either WIKIDATA_FIXTURE or WIKIDATA_SNAPSHOT_DIR.");
+  }
+  api.createSchema(({ addSchemaTypes }) => {
+    addSchemaTypes(`
+      type Painting implements Node @infer {
+        locationLabel: String
+        materials: String
+        depicts: String
+      }
+    `);
   });
 
-  api.createPages(({ createPage }) => {
-    // Use the Pages API here: https://gridsome.org/docs/pages-api/
+  if (!fixture && !snapshot) {
+    return;
+  }
+
+  api.loadSource(({ addCollection }) => {
+    const paintings = addCollection({ typeName: "Painting" });
+    const data = fixture
+      ? require("./scripts/fixtures/paintings.json").map(painting => ({
+          ...painting,
+          image: path.resolve(__dirname, painting.image)
+        }))
+      : loadSnapshot(snapshot);
+    for (const painting of data) {
+      paintings.addNode(painting);
+    }
   });
 };

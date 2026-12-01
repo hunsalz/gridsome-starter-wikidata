@@ -5,7 +5,7 @@
       :key="index"
       class="action-button"
       role="button"
-      :aria-label="`Filter by ${tag}`"
+      :aria-label="`${actionLabel} ${tag}`"
       @click.prevent="emitEvent(tag)"
     >
       <span># {{ tag }}</span>
@@ -14,6 +14,8 @@
 </template>
 
 <script>
+import { REMOVE_TAG } from "~/components/js/Event.js";
+
 export default {
   props: {
     event: {
@@ -23,6 +25,11 @@ export default {
     tags: {
       type: Array,
       required: true
+    }
+  },
+  computed: {
+    actionLabel() {
+      return this.event === REMOVE_TAG ? "Remove filter" : "Filter by";
     }
   },
   methods: {

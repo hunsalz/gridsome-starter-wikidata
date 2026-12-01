@@ -1,11 +1,15 @@
 import { mount } from "@vue/test-utils";
 import ActionBar from "../ActionBar.vue";
 import Vue from "vue";
+import FileSaver from "file-saver";
+
+jest.mock("file-saver", () => ({
+  __esModule: true,
+  default: { saveAs: jest.fn() }
+}));
 
 // Mock Gridsome's g-link component globally
 Vue.component("g-link", { template: "<a><slot /></a>" });
-// Mock the global event bus
-Vue.prototype.$eventBus = new Vue();
 
 describe("ActionBar", () => {
   const mockPainting = {
@@ -43,19 +47,35 @@ describe("ActionBar", () => {
     );
   });
 
-  it("toggles favorite state", () => {
+  it("emits a favorite toggle and renders the state supplied by its parent", async () => {
     const wrapper = mount(ActionBar, {
-      propsData: {
-        painting: mockPainting
-      }
+      propsData: { painting: mockPainting, isFavorite: true }
+    });
+    const button = wrapper.find('[aria-label="Toggle favorite"]');
+
+    expect(button.attributes("aria-pressed")).toBe("true");
+    await button.trigger("click");
+    expect(wrapper.emitted("toggle-favorite")).toHaveLength(1);
+    expect(button.attributes("aria-pressed")).toBe("true");
+
+    await wrapper.setProps({ isFavorite: false });
+    expect(button.attributes("aria-pressed")).toBe("false");
+  });
+
+  it("downloads Gridsome image objects from the current host and path prefix", async () => {
+    const src = "/gridsome-starter-wikidata/assets/static/portrait.png";
+    const wrapper = mount(ActionBar, {
+      propsData: { painting: { ...mockPainting, image: { src } } }
     });
 
-    expect(wrapper.vm.isFavorite).toBe(false);
+    await wrapper.vm.download();
 
-    const favoriteButton = wrapper.findAll("button").at(0);
-    favoriteButton.trigger("click");
-
-    expect(wrapper.vm.isFavorite).toBe(true);
+    expect(FileSaver.saveAs).toHaveBeenCalledWith(
+      window.location.origin + src,
+      "portrait.png"
+    );
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.destroy();
   });
 
   it("shows error message when image is not available", async () => {

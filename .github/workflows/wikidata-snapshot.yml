@@ -1,0 +1,47 @@
+name: Refresh Wikidata Snapshot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wikidata-snapshot-refresh
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  SITE_URL: https://hunsalz.github.io
+  PATH_PREFIX: /gridsome-starter-wikidata
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Fetch and verify a candidate snapshot
+        run: |
+          mkdir -p content
+          snapshot=content/wikidata-snapshot
+          node scripts/refresh-wikidata.js "$snapshot"
+          WIKIDATA_SNAPSHOT_DIR="$snapshot" npm run build
+          node scripts/wikidata-snapshot.js "$snapshot"
+      - name: Publish the validated snapshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wikidata-snapshot-${{ github.run_attempt }}
+          path: content/wikidata-snapshot/
+          if-no-files-found: error
+          retention-days: 90

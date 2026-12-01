@@ -42,7 +42,12 @@
         <div>Material: {{ painting.materials }}</div>
       </div>
       <TagCloud class="card-layout__tags" :event="addTag()" :tags="getTags()" />
-      <ActionBar class="card-layout__actions" :painting="painting" />
+      <ActionBar
+        class="card-layout__actions"
+        :painting="painting"
+        :is-favorite="isFavorite"
+        @toggle-favorite="$emit('toggle-favorite')"
+      />
     </div>
     <g-link
       class="card-layout__link_to_painting"
@@ -71,11 +76,16 @@ export default {
       type: Object,
       required: true
     },
+    isFavorite: {
+      type: Boolean,
+      default: false
+    },
     isFirstCard: {
       type: Boolean,
       default: false
     }
   },
+  emits: ["toggle-favorite"],
   data() {
     return {
       imageLoadError: false

@@ -1,76 +1,92 @@
 name: Gridsome CI-CD
 
-on: [push]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
-  # Node.js 24 environment for GitHub Actions
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # workaround until Actions supports something like exists()
-  HAS_GH_TOKEN: ${{ secrets.GH_TOKEN }}
-  # GH PAGES
   SITE_URL: https://hunsalz.github.io
   PATH_PREFIX: /gridsome-starter-wikidata
 
 jobs:
   build:
+    name: Lint, test, and build with fixture data
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'skip ci')
     runs-on: ubuntu-latest
-    if: ${{ !contains(github.event.head_commit.message, 'skip ci') || github.event.head_commit.message == null }}
-    strategy:
-      matrix:
-        node-version: [20.18]
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Cache npm dependencies
-        uses: actions/cache@v4
+      - uses: actions/setup-node@v4
         with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Cache node_modules
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-      
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-      
-      - name: Cache Wikidata data
-        uses: actions/cache@v4
-        with:
-          path: content/images
-          key: ${{ runner.os }}-wikidata-${{ hashFiles('gridsome.config.js') }}
-          restore-keys: |
-            ${{ runner.os }}-wikidata-
-      
-      - name: Build deployment
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --ci --runInBand
+      - run: npm run build
+        env:
+          WIKIDATA_FIXTURE: '1'
+      - name: Verify generated gallery and detail page
         run: |
-          npm install
-          # Retry build up to 3 times with exponential backoff for rate limiting
-          for i in 1 2 3; do
-            if npm run build; then
+          grep -q 'Fixture painting' dist/index.html
+          grep -q 'aria-label="Filter by Portrait"' dist/index.html
+          grep -q 'Fixture painting' dist/q1/index.html
+          grep -Eq 'property="og:image" content="https://[^"]+/assets/static/[^"]+\.png"' dist/q1/index.html
+          grep -Eq 'name="twitter:image" content="https://[^"]+/assets/static/[^"]+\.png"' dist/q1/index.html
+          test -n "$(find dist/assets/static -type f -name 'website-icon.*.png' -size +0c -print -quit)"
+
+  deploy:
+    name: Build and deploy the latest Wikidata snapshot
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 15
+    env:
+      WIKIDATA_SNAPSHOT_DIR: content/wikidata-snapshot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Find the latest successful snapshot
+        id: snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/wikidata-snapshot.yml/runs?branch=main&status=success" \
+            --jq '.workflow_runs[].id')"
+          for run in $runs; do
+            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
+              --jq '.artifacts | map(select((.expired | not) and (.name | startswith("wikidata-snapshot-")))) | max_by(.id).name // empty')"
+            if [ -n "$artifact" ]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
               exit 0
-            else
-              if [ $i -lt 3 ]; then
-                echo "Build failed, retrying in $((i * 30)) seconds..."
-                sleep $((i * 30))
-              else
-                echo "Build failed after 3 attempts"
-                exit 1
-              fi
             fi
           done
-        env:
-          CI: true
+          echo "::error::No unexpired Wikidata snapshot exists. Run Refresh Wikidata Snapshot on main first."
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.snapshot.outputs.run }}
+          name: ${{ steps.snapshot.outputs.artifact }}
+          path: ${{ env.WIKIDATA_SNAPSHOT_DIR }}
+      - name: Build and verify snapshot output
+        run: |
+          npm run build
+          node scripts/wikidata-snapshot.js "$WIKIDATA_SNAPSHOT_DIR"
       - name: Deploy to GitHub Pages
-        if: env.HAS_GH_TOKEN != '' # run deployment not until GH_TOKEN is available
+        if: github.event_name == 'push' && env.GITHUB_TOKEN != ''
         uses: Cecilapp/GitHub-Pages-deploy@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}

@@ -44,6 +44,22 @@ export function sanitizeUrl(url, allowedProtocols = ["http:", "https:"]) {
 }
 
 /**
+ * Resolves a Gridsome image object or URL against the page that uses it.
+ */
+export function resolveImageUrl(image, pageUrl) {
+  const src = typeof image === "string" ? image : image?.src;
+  if (typeof src !== "string" || !src.trim()) {
+    return null;
+  }
+
+  try {
+    return sanitizeUrl(new URL(src, pageUrl).href);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Validates environment variable URL
  * @param {string} url - The URL from environment variable
  * @returns {string} Valid URL or default fallback

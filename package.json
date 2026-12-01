@@ -21,7 +21,6 @@
     "wikidata",
     "pwa",
     "grid",
-    "masonry",
     "tagging"
   ],
   "dependencies": {
@@ -56,5 +55,10 @@
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "babel-jest": "^29.7.0"
+  },
+  "overrides": {
+    "gridsome": {
+      "sharp": "0.34.5"
+    }
   }
 }

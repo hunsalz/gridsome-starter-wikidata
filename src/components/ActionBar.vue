@@ -7,9 +7,10 @@
       class="action-button"
       :class="{ 'is-favorite': isFavorite }"
       :data-favorite="isFavorite"
+      :aria-pressed="String(isFavorite)"
       role="button"
       aria-label="Toggle favorite"
-      @click.prevent="toggleFavorite(paintingItem)"
+      @click.prevent="$emit('toggle-favorite')"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -68,8 +69,7 @@
 // Lazy load FileSaver - only needed when user clicks download
 // This reduces initial bundle size since download is not critical for initial render
 
-import { TOGGLE_FAVORITE } from "~/components/js/Event.js";
-import { sanitizeUrl } from "~/utils/security.js";
+import { resolveImageUrl } from "~/utils/security.js";
 
 // Error timeout matches CSS variable --error-timeout: 3000ms
 const ERROR_TIMEOUT = 3000;
@@ -79,11 +79,15 @@ export default {
     painting: {
       type: Object,
       required: true
+    },
+    isFavorite: {
+      type: Boolean,
+      default: false
     }
   },
+  emits: ["toggle-favorite"],
   data() {
     return {
-      isFavorite: false,
       errorMessage: null
     };
   },
@@ -112,14 +116,6 @@ export default {
   },
   methods: {
     /**
-     * Toggles the favorite status of a painting
-     * @param {string} item - The painting item ID
-     */
-    toggleFavorite(item) {
-      this.isFavorite = !this.isFavorite;
-      this.$eventBus.$emit(TOGGLE_FAVORITE, item);
-    },
-    /**
      * Downloads the painting image
      * Handles error cases and displays user-friendly error messages
      * Lazy loads FileSaver library only when needed
@@ -128,27 +124,18 @@ export default {
       // Reset error message
       this.errorMessage = null;
 
-      // In Gridsome, image is a string URL, not an object
-      let imageUrl = this.painting.image || this.painting.cover_image;
-      if (!imageUrl) {
+      const { image, cover_image: cover } = this.painting;
+      if (!image && !cover) {
         this.errorMessage = "Image not available for download";
         setTimeout(() => {
           this.errorMessage = null;
         }, ERROR_TIMEOUT);
         return;
       }
-      // Handle both string URLs and image objects
-      let uri =
-        typeof imageUrl === "string" ? imageUrl : imageUrl.src || imageUrl;
-      if (!uri) {
-        this.errorMessage = "Invalid image URL. Unable to download.";
-        setTimeout(() => {
-          this.errorMessage = null;
-        }, ERROR_TIMEOUT);
-        return;
-      }
-      // Validate and sanitize URL before downloading
-      const sanitizedUri = sanitizeUrl(uri);
+
+      const pageUrl = window.location.href;
+      const sanitizedUri =
+        resolveImageUrl(image, pageUrl) || resolveImageUrl(cover, pageUrl);
       if (!sanitizedUri) {
         this.errorMessage = "Invalid image URL. Unable to download.";
         setTimeout(() => {
@@ -162,7 +149,7 @@ export default {
         const FileSaver = (await import("file-saver")).default;
 
         // extract filename: take last element of relative URI and remove any URI params
-        let filename = sanitizedUri.split("/").pop().split("?")[0];
+        let filename = new URL(sanitizedUri).pathname.split("/").pop();
         // remove any URI gibberish and sanitize filename
         filename = decodeURIComponent(filename).replace(
           /[^a-zA-Z0-9._-]/g,

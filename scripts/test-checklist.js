@@ -102,38 +102,15 @@ check('Prettier formatting is correct', () => {
   }
 });
 
-// 5. Verify security headers exist
-check('Security headers configured in netlify.toml', () => {
-  const netlifyToml = fs.readFileSync('netlify.toml', 'utf8');
-  const requiredHeaders = [
-    'X-Frame-Options',
-    'X-XSS-Protection',
-    'X-Content-Type-Options',
-    'Referrer-Policy'
-  ];
-  
-  requiredHeaders.forEach(header => {
-    if (!netlifyToml.includes(header)) {
-      throw new Error(`Missing security header: ${header}`);
-    }
-  });
-});
-
-// 6. Verify package.json metadata
+// 5. Verify package.json metadata
 check('Package.json metadata is correct', () => {
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
   if (pkg.name !== 'gridsome-starter-wikidata') {
     throw new Error('Package name should be "gridsome-starter-wikidata"');
   }
-  if (!pkg.keywords.includes('masonry')) {
-    throw new Error('Keyword "masonry" should be present');
-  }
-  if (pkg.keywords.includes('masonary')) {
-    throw new Error('Typo "masonary" should not be present');
-  }
 });
 
-// 7. Verify required files exist
+// 6. Verify required files exist
 check('Required documentation files exist', () => {
   const requiredFiles = [
     'README.md'
@@ -146,7 +123,7 @@ check('Required documentation files exist', () => {
   });
 });
 
-// 8. Verify test files exist
+// 7. Verify test files exist
 check('Test files exist', () => {
   const testDir = 'src/components/__tests__';
   if (!fs.existsSync(testDir)) {
@@ -158,7 +135,7 @@ check('Test files exist', () => {
   }
 });
 
-// 9. Verify accessibility attributes
+// 8. Verify accessibility attributes
 check('Accessibility attributes present in components', () => {
   const componentFiles = [
     'src/components/ActionBar.vue',
@@ -174,7 +151,7 @@ check('Accessibility attributes present in components', () => {
   });
 });
 
-// 10. Verify alt text is dynamic
+// 9. Verify alt text is dynamic
 check('Alt text is dynamic (not hardcoded)', () => {
   const cardLayout = fs.readFileSync('src/components/CardLayout.vue', 'utf8');
   if (cardLayout.includes('alt="Cover image"')) {

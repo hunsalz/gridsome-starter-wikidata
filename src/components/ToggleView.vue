@@ -3,12 +3,12 @@
     class="toggle-view"
     role="button"
     :aria-label="
-      dashboard ? 'Switch to favorites view' : 'Switch to dashboard view'
+      showingFavorites ? 'Switch to dashboard view' : 'Switch to favorites view'
     "
     @click.prevent="toggleView"
   >
     <svg
-      v-if="dashboard"
+      v-if="showingFavorites"
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
@@ -41,7 +41,7 @@ import { DASHBOARD, FAVORITES } from "~/components/js/View.js";
 export default {
   data() {
     return {
-      dashboard: false
+      showingFavorites: false
     };
   },
   methods: {
@@ -50,8 +50,11 @@ export default {
      * Emits TOGGLE_VIEW event to the event bus
      */
     toggleView() {
-      this.dashboard = !this.dashboard;
-      this.$eventBus.$emit(TOGGLE_VIEW, this.dashboard ? FAVORITES : DASHBOARD);
+      this.showingFavorites = !this.showingFavorites;
+      this.$eventBus.$emit(
+        TOGGLE_VIEW,
+        this.showingFavorites ? FAVORITES : DASHBOARD
+      );
     }
   }
 };
