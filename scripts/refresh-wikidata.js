@@ -29,7 +29,7 @@ async function request(url, accept) {
         : Date.parse(retryAfter) - Date.now()
       : 30_000 * (attempt + 1);
     if (
-      ![429, 503].includes(response.status) ||
+      ![429, 503, 504].includes(response.status) ||
       attempt >= 2 ||
       !Number.isFinite(wait) ||
       wait > 120_000
@@ -45,11 +45,13 @@ async function request(url, accept) {
 async function downloadImage(source, maxFileSize) {
   const url = new URL(source);
   if (
-    !["commons.wikimedia.org", "upload.wikimedia.org"].includes(url.hostname)
+    url.hostname !== "commons.wikimedia.org" ||
+    !url.pathname.startsWith("/wiki/Special:FilePath/")
   ) {
-    throw new Error(`Unexpected Wikimedia image host: ${url.hostname}`);
+    throw new Error(`Unexpected Wikimedia image URL: ${url}`);
   }
   url.protocol = "https:";
+  url.searchParams.set("width", "1280");
   const response = await request(url, "image/*");
   const chunks = [];
   let size = 0;

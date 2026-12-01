@@ -99,9 +99,9 @@ using a checked-in dataset and image. CI runs ESLint, Jest and this build on pus
 ### Production data snapshots
 
 **Refresh Wikidata Snapshot** runs weekly and can also be dispatched on
-`main`. It refreshes Wikidata and the images, builds from the candidate
-snapshot, and verifies that every item has a generated detail page and
-matching image. Only then does it upload the snapshot as an Actions artifact.
+`main`. It refreshes Wikidata and downloads Wikimedia previews at 1,280
+pixels wide. It then builds from the candidate snapshot and checks that every
+item has a generated detail page and matching image. Only then does it upload the snapshot as an Actions artifact.
 The workflow requests 90 days of retention, subject to repository settings.
 
 The production build downloads the latest unexpired snapshot from a successful
