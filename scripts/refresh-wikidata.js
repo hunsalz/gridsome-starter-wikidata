@@ -1,13 +1,67 @@
 const fs = require("node:fs/promises");
-const { COPYFILE_EXCL } = require("node:fs").constants;
 const path = require("node:path");
-const Source = require("gridsome-source-wikidata");
+const { setTimeout: delay } = require("node:timers/promises");
 const sharp = require(
   require.resolve("sharp", {
     paths: [require.resolve("gridsome/package.json")]
   })
 );
 const { loadSnapshot } = require("./wikidata-snapshot");
+
+const userAgent =
+  "GridsomeWikidataSnapshot/1.0 (https://github.com/hunsalz/gridsome-starter-wikidata)";
+
+async function request(url, accept) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, {
+      headers: { Accept: accept, "User-Agent": userAgent },
+      signal: AbortSignal.timeout(90_000)
+    });
+    if (response.ok) {
+      return response;
+    }
+
+    const retryAfter = response.headers.get("retry-after");
+    await response.body?.cancel();
+    const wait = retryAfter
+      ? /^\d+$/.test(retryAfter)
+        ? Number(retryAfter) * 1000
+        : Date.parse(retryAfter) - Date.now()
+      : 30_000 * (attempt + 1);
+    if (
+      ![429, 503].includes(response.status) ||
+      attempt >= 2 ||
+      !Number.isFinite(wait) ||
+      wait > 120_000
+    ) {
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+
+    console.warn(`HTTP ${response.status}; waiting before retrying ${url}`);
+    await delay(Math.max(wait, 1000));
+  }
+}
+
+async function downloadImage(source, maxFileSize) {
+  const url = new URL(source);
+  if (
+    !["commons.wikimedia.org", "upload.wikimedia.org"].includes(url.hostname)
+  ) {
+    throw new Error(`Unexpected Wikimedia image host: ${url.hostname}`);
+  }
+  url.protocol = "https:";
+  const response = await request(url, "image/*");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > maxFileSize) {
+      throw new Error(`Image exceeds ${maxFileSize} bytes: ${url}`);
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
+}
 
 async function refresh(output) {
   if (!output) {
@@ -26,58 +80,49 @@ async function refresh(output) {
 
   const destination = path.resolve(output);
   await fs.mkdir(destination);
-  let downloads;
   try {
-    await fs.mkdir("content", { recursive: true });
-    downloads = await fs.mkdtemp(path.join("content", ".wikidata-download-"));
-    const raw = [];
-    let loadSource;
-    new Source(
-      {
-        loadSource(callback) {
-          loadSource = callback;
-        }
-      },
-      { ...plugin.options, baseDir: downloads, cacheEnabled: false }
-    );
-    await loadSource({
-      addCollection: () => ({ addNode: node => raw.push(node) })
-    });
-
+    const { sparql, maxFileSize } = plugin.options;
+    const endpoint = new URL(plugin.options.url);
+    endpoint.searchParams.set("query", sparql);
+    console.log("Fetching Wikidata ...");
+    const response = await request(endpoint, "application/sparql-results+json");
+    const { results } = await response.json();
+    const items = new Set();
     const paintings = [];
     const images = path.join(destination, "images");
     await fs.mkdir(images);
-    for (const {
-      id,
-      item,
-      paintingLabel,
-      date,
-      locationLabel,
-      materials,
-      depicts,
-      image
-    } of raw) {
+    for (const binding of results.bindings) {
+      const row = Object.fromEntries(
+        Object.entries(binding).map(([field, term]) => [field, term.value])
+      );
+      const {
+        item,
+        image,
+        paintingLabel,
+        date,
+        locationLabel,
+        materials,
+        depicts
+      } = row;
       if (
-        id !== item ||
         typeof item !== "string" ||
-        !/^Q[1-9]\d*$/.test(item)
+        !/^Q[1-9]\d*$/.test(item) ||
+        items.has(item)
       ) {
-        throw new Error(`Invalid Wikidata item: ${item}`);
+        throw new Error(`Invalid or duplicate Wikidata item: ${item}`);
       }
-      if (
-        typeof image !== "string" ||
-        path.dirname(image) !== path.resolve(downloads)
-      ) {
-        throw new Error(`Missing downloaded image for ${item}`);
-      }
-      const { format } = await sharp(image).metadata();
+      items.add(item);
+      await delay(1000);
+      console.log(`Downloading image for ${item}`);
+      const bytes = await downloadImage(image, maxFileSize);
+      const { format } = await sharp(bytes).metadata();
       if (!["jpeg", "png", "webp", "gif"].includes(format)) {
         throw new Error(`Unsupported image format for ${item}: ${format}`);
       }
       const name = `${item}.${format}`;
-      await fs.copyFile(image, path.join(images, name), COPYFILE_EXCL);
+      await fs.writeFile(path.join(images, name), bytes, { flag: "wx" });
       paintings.push({
-        id,
+        id: item,
         item,
         paintingLabel,
         date,
@@ -95,10 +140,6 @@ async function refresh(output) {
   } catch (error) {
     await fs.rm(destination, { recursive: true, force: true });
     throw error;
-  } finally {
-    if (downloads) {
-      await fs.rm(downloads, { recursive: true, force: true });
-    }
   }
 }
 
