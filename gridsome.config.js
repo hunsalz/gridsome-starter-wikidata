@@ -4,6 +4,8 @@
 // Changes here requires a server restart.
 // To restart press CTRL + C in terminal and run `gridsome develop`
 
+const pwaFileTypes = "js,json,css,html,png,jpg,jpeg,svg,gif";
+
 module.exports = {
   siteName: "Gridsome Starter",
   siteDescription: "Gridsome Starter Wikidata",
@@ -30,13 +32,6 @@ module.exports = {
   },
 
   plugins: [
-    {
-      use: "@gridsome/source-filesystem",
-      options: {
-        baseDir: "./content",
-        path: "*.*",
-      },
-    },
     process.env.WIKIDATA_FIXTURE !== "1" && !process.env.WIKIDATA_SNAPSHOT_DIR && {
       use: "gridsome-source-wikidata",
       options: {
@@ -74,7 +69,11 @@ module.exports = {
         // Service Worker Options
         disableServiceWorker: false,
         serviceWorkerPath: "service-worker.js",
-        cachedFileTypes: "js,json,css,html,png,jpg,jpeg,svg,gif",
+        cachedFileTypes: pwaFileTypes,
+        modifyServiceWorkerConfig(config) {
+          // Workbox 7 needs unescaped path separators in glob patterns.
+          config.globPatterns = [`**/*.{${pwaFileTypes}}`];
+        },
         disableTemplatedUrls: false,
 
         // Manifest Options (https://developer.mozilla.org/en-US/docs/Web/Manifest)
@@ -106,13 +105,4 @@ module.exports = {
       use: "@gridsome/plugin-sitemap",
     },
   ].filter(Boolean),
-
-  transformers: {
-    // add markdown support to all file-system sources
-    remark: {
-      externalLinksTarget: "_blank",
-      externalLinksRel: ["nofollow", "noopener", "noreferrer"],
-      anchorClassName: "icon icon-link",
-    },
-  },
 };

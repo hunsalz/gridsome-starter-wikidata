@@ -25,8 +25,6 @@
   ],
   "dependencies": {
     "@gridsome/plugin-sitemap": "^0.4.0",
-    "@gridsome/source-filesystem": "^0.6.2",
-    "@gridsome/transformer-remark": "^0.6.4",
     "file-saver": "^2.0.5",
     "gridsome": "^0.7.23",
     "gridsome-plugin-pwa": "0.0.22",
@@ -39,7 +37,6 @@
     "@babel/preset-env": "^7.29.2",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-loader": "^4.0.2",
     "eslint-plugin-lodash": "^8.0.0",
     "eslint-plugin-prettier": "^5.5.5",
     "eslint-plugin-vue": "^10.8.0",
@@ -58,7 +55,35 @@
   },
   "overrides": {
     "gridsome": {
-      "sharp": "0.34.5"
+      "sharp": "0.35.6",
+      "html-webpack-plugin": "4.5.2"
+    },
+    "sockjs": {
+      "websocket-driver": "0.8.3"
+    },
+    "faye-websocket": {
+      "websocket-driver": "0.8.3"
+    },
+    "terser-webpack-plugin@1": {
+      "terser": "4.8.2"
+    },
+    "form-data@2": "2.5.6",
+    "form-data@4": "4.0.6",
+    "execa@0.7.0": {
+      "cross-spawn": "6.0.10"
+    },
+    "minimatch@>=7 <11.0.8": "11.0.10",
+    "meow@3": {
+      "trim-newlines": "3.0.1"
+    },
+    "gridsome-plugin-pwa": {
+      "workbox-build": {
+        ".": "7.4.1",
+        "glob": "15.0.0"
+      }
+    },
+    "js-beautify": {
+      "glob": "15.0.0"
     }
   }
 }
