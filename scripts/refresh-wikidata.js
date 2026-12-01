@@ -12,6 +12,7 @@ const userAgent =
   "GridsomeWikidataSnapshot/1.0 (https://github.com/hunsalz/gridsome-starter-wikidata)";
 
 async function request(url, accept) {
+  const requestPath = url.origin + url.pathname;
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, {
       headers: { Accept: accept, "User-Agent": userAgent },
@@ -29,15 +30,17 @@ async function request(url, accept) {
         : Date.parse(retryAfter) - Date.now()
       : 30_000 * (attempt + 1);
     if (
-      ![429, 503, 504].includes(response.status) ||
+      ![429, 502, 503, 504].includes(response.status) ||
       attempt >= 2 ||
       !Number.isFinite(wait) ||
       wait > 120_000
     ) {
-      throw new Error(`HTTP ${response.status} for ${url}`);
+      throw new Error(`HTTP ${response.status} for ${requestPath}`);
     }
 
-    console.warn(`HTTP ${response.status}; waiting before retrying ${url}`);
+    console.warn(
+      `HTTP ${response.status}; waiting before retrying ${requestPath}`
+    );
     await delay(Math.max(wait, 1000));
   }
 }

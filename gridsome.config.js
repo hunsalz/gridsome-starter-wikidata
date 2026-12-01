@@ -42,10 +42,10 @@ module.exports = {
       options: {
         url: "https://query.wikidata.org/sparql",
         sparql: `SELECT DISTINCT ?item ?paintingLabel (MIN(?images) AS ?image) (MIN(?dates) AS ?date) (MIN(?locationLabels) AS ?locationLabel) (GROUP_CONCAT(DISTINCT ?materialLabel; SEPARATOR = ", ") AS ?materials) (GROUP_CONCAT(DISTINCT ?depictLabel; SEPARATOR = ", ") AS ?depicts) WHERE {
-          ?painting (wdt:P31/(wdt:P279*)) wd:Q3305213;
-            wdt:P170 wd:Q762;
+          ?painting wdt:P170 wd:Q762;
             wdt:P18 ?images;
             wdt:P571 ?dates.
+          FILTER EXISTS { ?painting wdt:P31/wdt:P279* wd:Q3305213. }
           OPTIONAL { ?painting wdt:P276 ?locations. }
           OPTIONAL { ?painting wdt:P186 ?material. }
           OPTIONAL { ?painting wdt:P180 ?depict. }
